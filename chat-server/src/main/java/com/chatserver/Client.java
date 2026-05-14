@@ -14,6 +14,7 @@ public class Client {
   private static JTextArea chat;
   private static JTextField msgBox;
   private static JButton send;
+  private String username;
 
   private PrintWriter out;
   private BufferedReader in;
@@ -29,7 +30,7 @@ private void sendMessage() {
     String text = msgBox.getText().trim();
     if (text.isEmpty() || out == null) return;
     out.println(text);
-    printMessage("You: " + text);
+    printMessage(username + ": " + text);
     msgBox.setText("");
 }
 
@@ -119,9 +120,17 @@ private void start() {
             try {
                 String serverResponse;
                 while ((serverResponse = in.readLine()) != null) {
-                    System.out.println(serverResponse);
                     final String msg = serverResponse;
-                    SwingUtilities.invokeLater(() -> printMessage(msg));
+                    if (msg.contains("Enter your username")) {
+                        SwingUtilities.invokeLater(() -> {
+                            username = JOptionPane.showInputDialog(window, "Enter your username:");
+                            if (username != null && !username.isBlank()) {
+                                out.println(username);
+                            }
+                        });
+                    } else {
+                        SwingUtilities.invokeLater(() -> printMessage(msg));
+                    }
                 }
             } catch (IOException e) {
                 e.printStackTrace();
