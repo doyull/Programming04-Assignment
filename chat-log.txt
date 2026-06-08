@@ -1,0 +1,7 @@
+Server is running and waiting for connections
+New client connected: Socket[addr=/127.0.0.1,port=58271,localport=8080]
+User shithead123 connected.
+User shithead123 disconnected.
+New client connected: Socket[addr=/127.0.0.1,port=58276,localport=8080]
+User shithead123 connected.
+User shithead123 disconnected.

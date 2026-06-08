@@ -4,37 +4,60 @@ import java.io.*;
 import java.net.*;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.Scanner;
-import javax.swing.*;
 
 public class Server {
-    private static final int PORT = 8080;
+    private int SERVER_PORT;
+    private static final String LOG_FILE = "chat-log.txt";
+
+    public static void log(String message) {
+        System.out.println(message);
+        try (FileWriter fw = new FileWriter(LOG_FILE, true);
+            BufferedWriter bw = new BufferedWriter(fw)) {
+                bw.write(message);
+                bw.newLine();
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
+    }
     private static CopyOnWriteArrayList<ClientHandler> clients = new CopyOnWriteArrayList<>();
     public static CopyOnWriteArrayList<String> usernames = new CopyOnWriteArrayList<>();
-
+    
     public static void main(String[] args) {
+        Scanner scanner = new Scanner(System.in);
+
+        int port = -1;
+        while (port == -1) {
+            System.out.println("Enter port to run server on: ");
+            String input = scanner.nextLine().trim();
+            try {
+                int parsed = Integer.parseInt(input);
+                if (parsed < 1 || parsed > 65535) throw new NumberFormatException();
+                port = parsed;
+            } catch (NumberFormatException e) {
+                System.out.println("Invalid port, must be between 1 and 65535.");
+            }
+        }
+
+        final int SERVER_PORT = port;
         try {
-            ServerSocket serverSocket = new ServerSocket(PORT);
+            ServerSocket serverSocket = new ServerSocket(SERVER_PORT);
+            log("Server is running and waiting for connections");
             System.out.println("Server is running and waiting for connections");
 
-            // Thread to handle admin input
             new Thread(() -> {
-                Scanner scanner = new Scanner(System.in);
                 while (true) {
                     String serverMessage = scanner.nextLine();
                     broadcast("[Server]: " + serverMessage, null);
                 }
             }).start();
 
-            // Accept incoming connections
             while (true) {
                 Socket clientSocket = serverSocket.accept();
+                log("New client connected: " + clientSocket);
                 System.out.println("New client connected: " + clientSocket);
 
-                // Create a client handler for the connected client
                 ClientHandler clientHandler = new ClientHandler(clientSocket);
-
                 clients.add(clientHandler);
-
                 new Thread(clientHandler).start();
             }
         } catch (IOException e ) {
@@ -50,7 +73,6 @@ public class Server {
         }
     }
 
-    // Class to handle client connections
     private static class ClientHandler implements Runnable {
         private Socket clientSocket;
         private PrintWriter out;
@@ -74,16 +96,16 @@ public class Server {
 
                 while (true) { 
 
-                    // Get client username
                 out.println("Enter your username: ");
                 username = in.readLine();
                 
-                // Username validation
                 if (!usernames.contains(username)) {
 
                     usernames.add(username);
 
+                    log("User " + username + " connected.");
                     System.out.println("User " + username + " connected.");
+                    broadcast("User " + username + " connected.", this);
 
                     out.println("Welcome to the chat, " + username);
                     out.println("Type a message");
@@ -96,20 +118,25 @@ public class Server {
                 
                 }
 
-                // User message
                 String inputLine;
                 while ((inputLine = in.readLine()) != null) {
                     System.out.println("[" + username + "]: " + inputLine);
+                    log("[" + username + "]: " + inputLine);
                     broadcast("[" + username + "]: " + inputLine, this);
                 }
 
-                // Disconnect client
-                clients.remove(this);
-                System.out.println("User " + username + " disconnected.");
-                usernames.remove(this.username);         
             }  catch (IOException e) {
-                e.printStackTrace();
+                if (e instanceof SocketException) {
+                } else {
+                    e.printStackTrace();
+                }
+
             } finally {
+                clients.remove(this);
+                usernames.remove(username);
+                System.out.println("User " + username + " disconnected.");
+                log("User " + username + " disconnected.");
+                broadcast("User " + username + " disconnected.", null);
                 try {
                     in.close();
                     out.close();
